@@ -30,7 +30,7 @@ packages = ["src/auroraview_houdini"]
 
 [tool.hatch.build.targets.sdist]
 only-include = [
-  "src", "tests", "scripts", "migration", "docs", "README.md", "LICENSE", "AGENTS.md",
+  "src", "tests", "scripts", "examples", "migration", "docs", "README.md", "LICENSE", "AGENTS.md",
   "PROVENANCE.json", "pyproject.toml", "justfile", "vx.toml", ".github/workflows/ci.yml",
 ]
 

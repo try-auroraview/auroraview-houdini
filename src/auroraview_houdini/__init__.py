@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 from .dispatcher import HoudiniDispatcherBackend
+from .frontend import create_frontend
 from .host import HoudiniHostAdapter
 
-__all__ = ["HoudiniDispatcherBackend", "HoudiniHostAdapter", "register"]
+__all__ = ["HoudiniDispatcherBackend", "HoudiniHostAdapter", "create_frontend", "register"]
 
 
 def register() -> None:

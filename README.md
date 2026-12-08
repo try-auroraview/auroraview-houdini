@@ -33,6 +33,39 @@ Houdini version API. See docs/houdini.md and docs/zh/houdini.md for retained
 upstream parent, dock and Python Panel examples. These examples require actual
 Houdini/Qt verification and are not certified by the unit tests.
 
+## Render an existing frontend
+
+`create_frontend` returns Core's QtWebView for a Houdini Python Panel or an
+existing native Qt layout. Its construction and API binding run through
+`hdefereval` on Houdini's owner thread. Houdini controls showing and closing the
+widget and owns the event loop.
+
+```python
+from auroraview_houdini import create_frontend
+
+class SceneAPI:
+    def selection(self):
+        import hou
+        return [node.path() for node in hou.selectedNodes()]
+
+def onCreateInterface():
+    return create_frontend(
+        frontend="path/to/frontend/dist",
+        api=SceneAPI(),
+        bindings={"tools.ping": lambda: {"ok": True}},
+    )
+```
+
+Supply exactly one source: a built directory containing `index.html`, an HTML
+file, `url="http://localhost:5173"`, or `html="..."`. Local resources use Core's
+asset-root protocol, including encoded filenames; use relative frontend assets
+and hash routing. Call `window.auroraview.call("api.selection")` or
+`window.auroraview.call("tools.ping")` after the bridge is ready.
+
+Invalid sources/bindings fail before SDK access. Failed API binding closes the
+partial view. The adapter creates no renderer, RPC protocol, registry, Qt
+application or secondary event loop. See `examples/frontend_panel.py`.
+
 ## Verification
 
 Use existing interpreters; all tool commands go through vx and recipes through
