@@ -30,11 +30,16 @@
     "Houdini dispatcher shared-base import points to Core; scheduling behavior unchanged.",
     "Shared host source narrowed to Houdini; dispatcher_spec points to this package.",
     "Explicit opt-in register replaces only known Houdini slots in existing Core registries.",
-    "Extracted Chinese guide links point to pinned public Core guides; shared guide ownership stays in Core."
+    "Extracted Chinese guide links point to pinned public Core guides; shared guide ownership stays in Core.",
+    "Houdini 21 executes owner calls inline and schedules synchronous worker calls with executeInMainThreadWithResult. The extracted and adapted dispatcher pins use UTF-8 with LF."
   ],
   "source_hash_policy": {
     "LICENSE": "CRLF normalized to LF; canonical MIT text unchanged",
     "python": "raw bytes; public source policy pins LF"
   },
-  "publication": "development candidate, not published; native Houdini and released dependency acceptance remain distinct"
+  "publication": "development candidate, not published; native Houdini and released dependency acceptance remain distinct",
+  "dispatcher_revision": {
+    "extracted_sha256": "013411b12131e10cb0f65310949f87f1e340b7be8d38531fc892cd5c925a38a5",
+    "adapter_sha256": "c02b9015b87c87977bcb1c1277a82947ca58cf783f13fb16b607ffd76787dd6f"
+  }
 }
