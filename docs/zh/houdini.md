@@ -1,48 +1,32 @@
 # Houdini 集成
 
-AuroraView 通过 PySide2/Qt5 与 Houdini 集成。
-
-## 要求
-
-| 组件 | 最低版本 | 推荐版本 |
-|------|----------|----------|
-| Houdini | 18.5 | 20.0+ |
-| Python | 3.7 | 3.10+ |
-| Qt | PySide2/Qt5 | PySide2/Qt5 |
+按[离线安装说明](../../README.md#install-from-a-wheelhouse)安装
+`auroraview-houdini==0.0.0.dev1` 和 `auroraview==0.5.11`。
+使用与 Houdini 的 Python ABI 匹配的 Core wheel，沿用宿主自带的 Qt 和 PySide。
 
 ## 快速开始
-
-### 基础用法
-
-```python
-from auroraview import QtWebView
-import hou
-
-def houdini_main_window():
-    return hou.qt.mainWindow()
-
-# 创建 WebView
-webview = QtWebView(
-    parent=houdini_main_window(),
-    url="http://localhost:3000",
-    width=800,
-    height=600
-)
-webview.show()
-```
 
 ### Python Panel
 
 ```python
-from auroraview import QtWebView
-import hou
+from auroraview_houdini import create_frontend
 
 def onCreateInterface():
-    """Houdini Python Panel 入口点"""
-    webview = QtWebView()
-    webview.load_url("http://localhost:3000")
-    return webview
+    return create_frontend(
+        frontend="path/to/dist/index.html",
+        embed_mode="child",
+        debug=False,
+        context_menu=False,
+        allow_file_protocol=False,
+        allow_new_window=False,
+        capture_file_drop=False,
+    )
 ```
+
+Houdini 管理返回的面板控件。创建浮窗时，在宿主 UI 线程调用
+`auroraview_houdini.get_houdini_main_window()` 获取主窗口作为浮窗的父控件，
+再将浮窗作为 `parent` 传给 `create_frontend`。参见[完整示例](../../examples/frontend_panel.py)。
+后续章节保留了直接使用 Core 的底层示例。
 
 ## API 通信
 
