@@ -145,6 +145,7 @@ class FreshProcessTests(unittest.TestCase):
             "hosts = get_host_registry().names()\n"
             "before = registry.list_dispatcher_backends()\n"
             "import auroraview_houdini\n"
+            "assert 'hou' not in sys.modules\n"
             "assert 'hdefereval' not in sys.modules\n"
             "assert get_host_registry().names() == hosts\n"
             "assert registry.list_dispatcher_backends() == before\n"
