@@ -34,7 +34,9 @@ format:
 public-core-wheel := env_var_or_default("AURORAVIEW_PUBLIC_CORE_WHEEL", "")
 public-core-sha := env_var_or_default("AURORAVIEW_PUBLIC_CORE_SHA256", "")
 typing-wheel := env_var_or_default("AURORAVIEW_TYPING_WHEEL", "")
+# Windows PowerShell drops an empty quoted argument to a native executable.
+typing-arg := if typing-wheel == "" { "" } else { '--typing-wheel "' + typing-wheel + '"' }
 
 # Separate published runtime gate; never inject source Core.
 published-core-check:
-    vx --no-auto-install --cache-mode offline uv@0.12.7 run --no-project --python "{{python}}" scripts/published_core_smoke.py --core-wheel "{{public-core-wheel}}" --core-sha256 "{{public-core-sha}}" --typing-wheel "{{typing-wheel}}" --dist "{{dist}}"
+    vx --no-auto-install --cache-mode offline uv@0.12.7 run --no-project --python "{{python}}" scripts/published_core_smoke.py --core-wheel "{{public-core-wheel}}" --core-sha256 "{{public-core-sha}}" {{typing-arg}} --dist "{{dist}}"

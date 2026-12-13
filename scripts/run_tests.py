@@ -27,7 +27,11 @@ def bind_core(core):
         "from ..base import ThreadDispatcherBackend",
         "from auroraview.utils.thread_dispatcher.base import ThreadDispatcherBackend",
     )
-    assert (root / "src/auroraview_houdini/dispatcher.py").read_text(encoding="utf-8") == expected
+    # Keep both the extraction baseline and the reviewed host fix reproducible.
+    pins = provenance["dispatcher_revision"]
+    assert hashlib.sha256(expected.encode("utf-8")).hexdigest() == pins["extracted_sha256"]
+    adapted = (root / "src/auroraview_houdini/dispatcher.py").read_text(encoding="utf-8")
+    assert hashlib.sha256(adapted.encode("utf-8")).hexdigest() == pins["adapter_sha256"]
     sys.path.insert(0, str(core / "python"))
     return root
 

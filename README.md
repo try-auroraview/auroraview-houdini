@@ -1,37 +1,52 @@
 # AuroraView Houdini
 
 A pure-Python Houdini host adapter and dispatcher extracted from the public
-AuroraView repository with relevant history retained. Version 0.0.0.dev0 is a
-local development candidate. This repository has no publication job.
+AuroraView repository with relevant history retained. Version `0.0.0.dev1` is
+an unpublished development candidate. It adds `get_houdini_main_window()`
+to the frontend API available at revision `fead3fa`.
+
+## Install from a wheelhouse
+
+Build the adapter wheel from this revision with the package gate below.
+Place it in a trusted wheelhouse with AuroraView Core `0.5.11` for Houdini's
+Python ABI and QtPy `2.4.3`. For Python 3.8 or later include packaging
+`26.2`. For Python 3.7 include packaging `23.2` and typing-extensions
+`4.7.1`. Use one wheel per dependency and a matching Python interpreter.
+
+```sh
+python -m pip install --no-index --find-links ./wheelhouse --target ./houdini-tools/python auroraview-houdini==0.0.0.dev1 auroraview==0.5.11 QtPy==2.4.3
+```
+
+Prepend the resulting directory to the Houdini launcher's `PYTHONPATH`.
+Use Houdini's own PySide and Qt libraries. The adapter supplies no startup
+script or global UI. For removal, close dependent widgets, quit Houdini and
+remove the launcher entry and the dedicated installation directory. Keep
+other tools' shared runtimes intact.
 
 ## Ownership and activation
 
 Core owns RFC0019 HostAdapter/HostRegistry/RenderBackend/BackendRegistry,
 thread-dispatch contracts, Qt integration, native rendering, SDK and shared
 capability policy. This package owns Houdini metadata and hdefereval scheduling.
-It depends only on auroraview>=0.5.11,<0.6.0 and supports Python 3.7+.
-The Houdini SDK is supplied by Houdini; importing this package never imports
-hdefereval, creates widgets or registers candidates.
+The package declares `auroraview>=0.5.11,<0.6.0` and supports Python 3.7+.
+Houdini supplies the SDK. Importing the adapter never loads `hou` or
+`hdefereval`, creates widgets or registers candidates.
 
-```python
-from auroraview_houdini import HoudiniDispatcherBackend, HoudiniHostAdapter, register
-register()
-from auroraview import QtWebView
-```
+The frontend factory calls `register()` automatically. For explicit dispatcher
+activation, import `register` from `auroraview_houdini` and call it on the
+Houdini UI thread. It initializes Core builtins and replaces only the known
+Houdini dispatcher entries and the existing `houdini` host slot. Repeated
+calls preserve the original priority and invalidate cached selections.
+Other plugins and DCCs stay registered. The pinned source and the published
+Core 0.5.11 wheel retain their bundled implementations. Tests cover both
+import orders.
 
-register() initializes Core builtins and replaces only known Houdini dispatcher
-class/string specifications and the existing houdini host slot. Repeated calls
-preserve one slot, original priority and existing cache invalidation; other
-plugins and DCCs stay registered. This introduces no registry or permission layer.
-Legacy class identity depends on the Core version: the pinned public source and
-published 0.5.11 wheel retain bundled implementations; Core compatibility facade
-acceptance is a separate gate. Both import orders must remain functional.
-
-HoudiniHostAdapter keeps Core's Qt metadata, capability policy and default
-parent_handle() -> None. It does not implement parent discovery or invent a
-Houdini version API. See docs/houdini.md and docs/zh/houdini.md for retained
-upstream parent, dock and Python Panel examples. These examples require actual
-Houdini/Qt verification and are not certified by the unit tests.
+`HoudiniHostAdapter.parent_handle()` retains Core's default of `None`.
+For Qt ownership, call `get_houdini_main_window()` from this package. It
+resolves `hou.qt.mainWindow()` on the Houdini UI thread each time. It raises
+`RuntimeError` in batch mode or before an owner is available. It creates no
+view and performs no registration. Leave the main window under Houdini's
+ownership. Access the returned Qt object only on the UI thread.
 
 ## Render an existing frontend
 
@@ -56,21 +71,32 @@ def onCreateInterface():
     )
 ```
 
-Supply exactly one source: a built directory containing `index.html`, an HTML
-file, `url="http://localhost:5173"`, or `html="..."`. Local resources use Core's
-asset-root protocol, including encoded filenames; use relative frontend assets
-and hash routing. Call `window.auroraview.call("api.selection")` or
+Pass a built directory containing `index.html` or a single HTML file as
+`frontend`. For other sources, use `url="http://localhost:5173"` or
+`html="..."` alone. Core's asset protocol supports encoded filenames.
+Use relative frontend assets and hash routing. Call
+`window.auroraview.call("api.selection")` or
 `window.auroraview.call("tools.ping")` after the bridge is ready.
 
-Invalid sources/bindings fail before SDK access. Failed API binding closes the
-partial view. The adapter creates no renderer, RPC protocol, registry, Qt
-application or secondary event loop. See `examples/frontend_panel.py`.
+For an existing layout, pass its widget as `parent` and set
+`embed_mode="child"`. An explicit `frontend` path to `index.html` maps to
+`https://auroraview.localhost/index.html` with the containing directory as
+`asset_root` on Core `0.5.11`. The factory maps `debug` to `dev_tools` and
+constructs `QtWebView` directly. Use Qt constructor options. Omit `mode` and
+`window_api`. The factory installs no window management API. API and method
+bindings are opt-in.
+
+Invalid sources or bindings fail before SDK access. Failed API binding closes
+the partial view. See [the examples](examples/frontend_panel.py) for a Python
+Panel and an owned dialog with a local child view. Neither example starts a
+Qt application or a second event loop.
 
 ## Verification
 
-Use existing interpreters; all tool commands go through vx and recipes through
-vx just. Set AURORAVIEW_TEST_PYTHON to an interpreter with development dependencies
-and AURORAVIEW_CORE_SOURCE to the pinned public source checkout in PROVENANCE.json.
+Use existing interpreters with `vx` and run recipes through `vx just`.
+Set `AURORAVIEW_TEST_PYTHON` to an interpreter with Hatchling and Ruff, and
+`AURORAVIEW_CORE_SOURCE` to the public source checkout pinned in
+`PROVENANCE.json`.
 
 ```sh
 vx just check
@@ -79,9 +105,14 @@ vx just package-check
 
 CI uses Python 3.7, 3.11 and 3.12 on Linux and Windows. Source tests simulate
 hdefereval queues to check argument/return/error behavior and both registries.
-They do not run a licensed Houdini process. Package gates bind an installed host
-wheel to pinned source Core; official published-Core wheel checks are a distinct
-local gate with native module hashes and no source injection.
+They do not run a licensed Houdini process. The package gate binds an installed
+host wheel to pinned source Core. To check an installed Windows Core wheel
+separately, set `AURORAVIEW_PUBLIC_CORE_WHEEL` to its file and
+`AURORAVIEW_PUBLIC_CORE_SHA256` to its trusted SHA-256 digest. Python 3.7 also
+needs `AURORAVIEW_TYPING_WHEEL` pointing to the typing-extensions wheel.
+Run `vx just published-core-check` after the package gate. This verifies the
+installed native module bytes and runs the same mocked tests without source
+Core injection.
 
 Before publication, verify licensed Houdini owner-thread dispatch, parent/dock,
 multiple views, stop/restart and late callbacks; real Qt/WebView results and

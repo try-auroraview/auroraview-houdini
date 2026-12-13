@@ -26,7 +26,7 @@ class FakeHoudini:
         self.calls = []
         self.utils = types.ModuleType("hdefereval")
         self.utils.executeDeferred = self.defer
-        self.utils.executeInMainThread = self.sync
+        self.utils.executeInMainThreadWithResult = self.sync
         self.houdini = types.ModuleType("houdini")
         self.houdini.__path__ = []
         self.hdefereval = self.utils
@@ -164,11 +164,44 @@ class DispatcherTests(unittest.TestCase):
         self.assertEqual(self.sdk.calls[0][0], "sync")
         self.assertNotEqual(self.sdk.calls[0][1], self.sdk.owner)
 
-    def test_sync_owner_call_uses_sdk_and_preserves_return_value(self):
+    def test_sync_owner_never_waits_on_its_own_idle_queue(self):
         value = object()
-        self.assertIs(self.backend.run_sync(lambda: value), value)
-        self.assertEqual(self.sdk.calls, [("sync", self.sdk.owner)])
+        self.assertIs(self.backend.run_sync(lambda *, item: item, item=value), value)
+        self.assertEqual(self.sdk.calls, [])
         self.assertTrue(self.sdk.jobs.empty())
+
+    def test_worker_without_a_sync_dispatcher_cannot_run_hom_inline(self):
+        del self.sdk.utils.executeInMainThreadWithResult
+        calls = []
+        thread, outcome = self.worker(lambda: self.backend.run_sync(lambda: calls.append(1)))
+        self.finish(thread, outcome)
+        self.assertIsInstance(outcome["error"], RuntimeError)
+        self.assertEqual(calls, [])
+
+    def test_legacy_worker_dispatcher_still_marshals_to_owner(self):
+        del self.sdk.utils.executeInMainThreadWithResult
+        self.sdk.utils.executeInMainThread = self.sdk.sync
+        thread, outcome = self.worker(lambda: self.backend.run_sync(threading.get_ident))
+        self.assertTrue(self.sdk.enqueued.wait(1))
+        self.sdk.pump()
+        self.finish(thread, outcome)
+        self.assertEqual(outcome, {"value": self.sdk.owner})
+
+    def test_worker_callback_attribute_error_is_never_retried(self):
+        calls = []
+        error = AttributeError("from callback")
+        self.sdk.utils.executeInMainThread = lambda callback: calls.append("replayed")
+
+        def fail():
+            calls.append("once")
+            raise error
+
+        thread, outcome = self.worker(lambda: self.backend.run_sync(fail))
+        self.assertTrue(self.sdk.enqueued.wait(1))
+        self.sdk.pump()
+        self.finish(thread, outcome)
+        self.assertIs(outcome["error"], error)
+        self.assertEqual(calls, ["once"])
 
     def test_sync_exception_propagates_back_to_worker(self):
         error = ValueError("sync failure")

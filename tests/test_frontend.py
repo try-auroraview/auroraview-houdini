@@ -8,12 +8,12 @@ import threading
 import types
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from auroraview.utils.file_protocol import get_auroraview_entry_url
 from test_dispatcher import FakeHoudini
 
-from auroraview_houdini import create_frontend
+from auroraview_houdini import create_frontend, get_houdini_main_window
 
 
 class FrontendTests(unittest.TestCase):
@@ -47,7 +47,11 @@ class FrontendTests(unittest.TestCase):
 
         core = types.ModuleType("auroraview")
         core.QtWebView = View
-        modules = patch.dict(sys.modules, {"auroraview": core, "hdefereval": self.sdk.utils})
+        self.hou = Mock()
+        self.hou.isUIAvailable.return_value = True
+        modules = patch.dict(
+            sys.modules, {"auroraview": core, "hdefereval": self.sdk.utils, "hou": self.hou}
+        )
         modules.start()
         self.addCleanup(modules.stop)
         register = patch("auroraview_houdini.register")
@@ -76,12 +80,44 @@ class FrontendTests(unittest.TestCase):
         )
         self.assertEqual(create_frontend(html="").options["html"], "")
 
-    def test_worker_construction_is_marshaled_through_houdini(self):
+    def test_local_child_uses_only_qt_options_and_the_asset_protocol(self):
+        entry = self.root / "index.html"
+        entry.write_text("<p>Local</p>", encoding="utf-8")
+        parent = object()
+        view = create_frontend(
+            frontend=entry,
+            parent=parent,
+            embed_mode="child",
+            debug=False,
+            allow_file_protocol=False,
+            context_menu=False,
+            allow_new_window=False,
+            capture_file_drop=False,
+        )
+        self.assertEqual(
+            view.options,
+            {
+                "parent": parent,
+                "url": "https://auroraview.localhost/index.html",
+                "asset_root": str(entry.resolve().parent),
+                "embed_mode": "child",
+                "dev_tools": False,
+                "allow_file_protocol": False,
+                "context_menu": False,
+                "allow_new_window": False,
+                "capture_file_drop": False,
+            },
+        )
+        self.assertIsNone(view.api)
+        self.assertEqual(view.calls, {})
+        self.register.assert_called_once_with()
+
+    def run_from_worker(self, callback):
         outcome = {}
 
         def worker():
             try:
-                outcome["view"] = create_frontend(frontend=self.html)
+                outcome["value"] = callback()
             except BaseException as error:
                 outcome["error"] = error
 
@@ -92,7 +128,36 @@ class FrontendTests(unittest.TestCase):
         thread.join(timeout=2)
         self.assertFalse(thread.is_alive())
         self.assertNotIn("error", outcome)
-        self.assertIs(outcome["view"], self.created[0])
+        return outcome["value"]
+
+    def test_worker_construction_is_marshaled_through_houdini(self):
+        view = self.run_from_worker(lambda: create_frontend(frontend=self.html))
+        self.assertIs(view, self.created[0])
+
+    def test_main_window_is_resolved_on_owner_thread_and_never_cached(self):
+        owners = [object(), object()]
+
+        def resolve():
+            self.assertEqual(threading.get_ident(), self.sdk.owner)
+            return owners.pop()
+
+        self.hou.qt.mainWindow.side_effect = resolve
+        first, second = owners
+        self.assertIs(self.run_from_worker(get_houdini_main_window), second)
+        self.assertIs(get_houdini_main_window(), first)
+        self.register.assert_not_called()
+        self.assertEqual(self.created, [])
+
+    def test_main_window_fails_in_batch_and_before_ui_initialization(self):
+        self.hou.isUIAvailable.return_value = False
+        with self.assertRaisesRegex(RuntimeError, "interactive Houdini"):
+            get_houdini_main_window()
+        self.hou.qt.mainWindow.assert_not_called()
+        self.hou.isUIAvailable.return_value = True
+        self.hou.qt.mainWindow.return_value = None
+        with self.assertRaisesRegex(RuntimeError, "main window"):
+            get_houdini_main_window()
+        self.register.assert_not_called()
 
     def test_invalid_sources_and_bindings_fail_before_host_access(self):
         for options in (

@@ -11,6 +11,22 @@ from auroraview.utils.file_protocol import get_auroraview_entry_url
 from .dispatcher import HoudiniDispatcherBackend
 
 
+def get_houdini_main_window() -> Any:
+    """Resolve the live Qt owner on Houdini's UI thread without caching it."""
+
+    def resolve():
+        import hou
+
+        if not hou.isUIAvailable():
+            raise RuntimeError("An interactive Houdini session is required")
+        owner = hou.qt.mainWindow()
+        if owner is None:
+            raise RuntimeError("Houdini's main window is not ready")
+        return owner
+
+    return HoudiniDispatcherBackend().run_sync(resolve)
+
+
 def create_frontend(
     *,
     frontend: Any = None,

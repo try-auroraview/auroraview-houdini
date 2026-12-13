@@ -4,24 +4,30 @@ AuroraView integrates with SideFX Houdini through QtWebView.
 
 ## Installation
 
-```bash
-pip install auroraview[qt]
-```
+Follow the [wheelhouse setup](../README.md#install-from-a-wheelhouse) for
+`auroraview-houdini==0.0.0.dev1` and `auroraview==0.5.11`.
 
 ## Quick Start
 
 ```python
-from auroraview import QtWebView
-import hou
+from auroraview_houdini import create_frontend
 
-webview = QtWebView(
-    parent=hou.qt.mainWindow(),
-    url="http://localhost:3000",
-    width=800,
-    height=600
-)
-webview.show()
+def onCreateInterface():
+    return create_frontend(
+        frontend="path/to/dist/index.html",
+        embed_mode="child",
+        debug=False,
+        context_menu=False,
+        allow_file_protocol=False,
+        allow_new_window=False,
+        capture_file_drop=False,
+    )
 ```
+
+Houdini owns the returned Python Panel widget. For a floating dialog, use
+`auroraview_houdini.get_houdini_main_window()` as the dialog owner and pass
+the dialog as the frontend's `parent`. See [both examples](../examples/frontend_panel.py).
+The following retained Core examples illustrate lower-level Qt usage.
 
 ## Dockable Panel
 
