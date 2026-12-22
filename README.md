@@ -34,12 +34,15 @@ Houdini supplies the SDK. Importing the adapter never loads `hou` or
 
 The frontend factory calls `register()` automatically. For explicit dispatcher
 activation, import `register` from `auroraview_houdini` and call it on the
-Houdini UI thread. It initializes Core builtins and replaces only the known
-Houdini dispatcher entries and the existing `houdini` host slot. Repeated
-calls preserve the original priority and invalidate cached selections.
-Other plugins and DCCs stay registered. The pinned source and the published
-Core 0.5.11 wheel retain their bundled implementations. Tests cover both
-import orders.
+Houdini UI thread. Registration leaves other host SDKs unprobed. If another
+plugin owns either Houdini slot, registration raises `RuntimeError` before
+replacing either entry. Resolve the conflict in the host startup code.
+
+Core 0.5.11 and 0.5.23 keep their original legacy imports. The adapter uses
+the Core registries for selection and resets the cached dispatcher when
+activated. Repeated calls keep one Houdini entry at the standard priority.
+Where Core provides `register_host_package`, the adapter delegates both
+registrations to it and propagates any error without retrying.
 
 `HoudiniHostAdapter.parent_handle()` retains Core's default of `None`.
 For Qt ownership, call `get_houdini_main_window()` from this package. It
