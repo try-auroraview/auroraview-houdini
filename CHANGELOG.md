@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.2](https://github.com/try-auroraview/auroraview-houdini/compare/auroraview-houdini-v0.1.1...auroraview-houdini-v0.1.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* upload assets during release replay ([0f25e14](https://github.com/try-auroraview/auroraview-houdini/commit/0f25e14add3fe1efe91ef0a63fdd7ed48f6b090c))
+* upload assets during release replay ([8911417](https://github.com/try-auroraview/auroraview-houdini/commit/89114170786fe03db2cf5e051a3e48eeb1c2a7ce))
+* validate adapter artifacts on release runner ([8da50d0](https://github.com/try-auroraview/auroraview-houdini/commit/8da50d03656714b0bc64efb38d760c3cc2258fa9))
+* validate adapter artifacts on release runner ([22e3752](https://github.com/try-auroraview/auroraview-houdini/commit/22e375246f523a9bfef1e05d9606b0101adca9c9))
+
 ## [0.1.1](https://github.com/try-auroraview/auroraview-houdini/compare/auroraview-houdini-v0.1.0...auroraview-houdini-v0.1.1) (2026-12-22)
 
 
