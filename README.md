@@ -1,20 +1,26 @@
 # AuroraView Houdini
 
+**Breaking change.** This branch uses the public host package API from
+[Core #603](https://github.com/try-auroraview/auroraview/pull/603).
+The package targets the next Core patch release, 0.5.24. Until a compatible
+wheel ships, use the pinned Core source for development and verification.
+Core 0.5.23 and earlier lack this API.
+
 A pure-Python Houdini host adapter and dispatcher extracted from the public
-AuroraView repository with relevant history retained. Version `0.0.0.dev1` is
+AuroraView repository with relevant history retained. Version `0.0.0.dev2` is
 an unpublished development candidate. It adds `get_houdini_main_window()`
 to the frontend API available at revision `fead3fa`.
 
 ## Install from a wheelhouse
 
 Build the adapter wheel from this revision with the package gate below.
-Place it in a trusted wheelhouse with AuroraView Core `0.5.11` for Houdini's
+Place it in a trusted wheelhouse with AuroraView Core `>=0.5.24,<0.6.0` for Houdini's
 Python ABI and QtPy `2.4.3`. For Python 3.8 or later include packaging
 `26.2`. For Python 3.7 include packaging `23.2` and typing-extensions
 `4.7.1`. Use one wheel per dependency and a matching Python interpreter.
 
 ```sh
-python -m pip install --no-index --find-links ./wheelhouse --target ./houdini-tools/python auroraview-houdini==0.0.0.dev1 auroraview==0.5.11 QtPy==2.4.3
+python -m pip install --no-index --find-links ./wheelhouse --target ./houdini-tools/python auroraview-houdini==0.0.0.dev2 "auroraview>=0.5.24,<0.6.0" QtPy==2.4.3
 ```
 
 Prepend the resulting directory to the Houdini launcher's `PYTHONPATH`.
@@ -28,7 +34,7 @@ other tools' shared runtimes intact.
 Core owns RFC0019 HostAdapter/HostRegistry/RenderBackend/BackendRegistry,
 thread-dispatch contracts, Qt integration, native rendering, SDK and shared
 capability policy. This package owns Houdini metadata and hdefereval scheduling.
-The package declares `auroraview>=0.5.11,<0.6.0` and supports Python 3.7+.
+The package declares `auroraview>=0.5.24,<0.6.0` and supports Python 3.7+.
 Houdini supplies the SDK. Importing the adapter never loads `hou` or
 `hdefereval`, creates widgets or registers candidates.
 
@@ -38,11 +44,9 @@ Houdini UI thread. Registration leaves other host SDKs unprobed. If another
 plugin owns either Houdini slot, registration raises `RuntimeError` before
 replacing either entry. Resolve the conflict in the host startup code.
 
-Core 0.5.11 and 0.5.23 keep their original legacy imports. The adapter uses
-the Core registries for selection and resets the cached dispatcher when
-activated. Repeated calls keep one Houdini entry at the standard priority.
-Where Core provides `register_host_package`, the adapter delegates both
-registrations to it and propagates any error without retrying.
+Core owns registration, conflict checks and dispatcher selection.
+Call `auroraview.adapter.get_host_package("houdini")` to read the active
+host and dispatcher entries without invoking the SDK.
 
 `HoudiniHostAdapter.parent_handle()` retains Core's default of `None`.
 For Qt ownership, call `get_houdini_main_window()` from this package. It
@@ -84,7 +88,7 @@ Use relative frontend assets and hash routing. Call
 For an existing layout, pass its widget as `parent` and set
 `embed_mode="child"`. An explicit `frontend` path to `index.html` maps to
 `https://auroraview.localhost/index.html` with the containing directory as
-`asset_root` on Core `0.5.11`. The factory maps `debug` to `dev_tools` and
+`asset_root` on Core. The factory maps `debug` to `dev_tools` and
 constructs `QtWebView` directly. Use Qt constructor options. Omit `mode` and
 `window_api`. The factory installs no window management API. API and method
 bindings are opt-in.
@@ -98,8 +102,8 @@ Qt application or a second event loop.
 
 Use existing interpreters with `vx` and run recipes through `vx just`.
 Set `AURORAVIEW_TEST_PYTHON` to an interpreter with Hatchling and Ruff, and
-`AURORAVIEW_CORE_SOURCE` to the public source checkout pinned in
-`PROVENANCE.json`.
+`AURORAVIEW_CORE_SOURCE` to the Core revision pinned in the CI workflow.
+`PROVENANCE.json` records the original extraction separately.
 
 ```sh
 vx just check

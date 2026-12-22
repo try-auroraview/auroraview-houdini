@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -12,6 +13,28 @@ from pathlib import Path
 
 def run(command, **kwargs):
     return subprocess.run(command, check=True, capture_output=True, text=True, **kwargs)
+
+
+def verify_origin(core, provenance):
+    """Check original inputs during extraction, independent of runtime CI."""
+    root = Path(__file__).resolve().parents[1]
+    for name, expected in provenance["source_files"].items():
+        data = (core / name).read_bytes()
+        if name == "LICENSE":
+            data = data.replace(b"\r\n", b"\n")
+        assert hashlib.sha256(data).hexdigest() == expected, name
+    original = (core / "python/auroraview/utils/thread_dispatcher/backends/houdini.py").read_text(
+        encoding="utf-8"
+    )
+    expected = original.replace(
+        "from ..base import ThreadDispatcherBackend",
+        "from auroraview.utils.thread_dispatcher.base import ThreadDispatcherBackend",
+    )
+    # Keep both the extraction baseline and the reviewed host fix reproducible.
+    pins = provenance["dispatcher_revision"]
+    assert hashlib.sha256(expected.encode("utf-8")).hexdigest() == pins["extracted_sha256"]
+    adapted = (root / "src/auroraview_houdini/dispatcher.py").read_text(encoding="utf-8")
+    assert hashlib.sha256(adapted.encode("utf-8")).hexdigest() == pins["adapter_sha256"]
 
 
 def main():
@@ -29,6 +52,7 @@ def main():
     head = run(["git", "-C", str(source), "rev-parse", "HEAD"], env=environment).stdout.strip()
     if head != provenance["source_commit"]:
         parser.error("source HEAD differs from the declared public migration base")
+    verify_origin(source, provenance)
     shallow = run(
         ["git", "-C", str(source), "rev-parse", "--is-shallow-repository"], env=environment
     )

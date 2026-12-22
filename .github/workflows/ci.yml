@@ -25,6 +25,7 @@ jobs:
         python: ['3.7', '3.11', '3.12']
     env:
       AURORAVIEW_CORE_SOURCE: ${{ github.workspace }}/.core-source
+      AURORAVIEW_CORE_REVISION: 544325a67e72e1f2b359eb8ff4ceff0483ec9dc5
       UV_CACHE_DIR: ${{ github.workspace }}/.uv-cache
     steps:
       - uses: actions/checkout@v7
@@ -32,7 +33,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: try-auroraview/auroraview
-          ref: 11b3a29ad95a46cb22aaa604614de16da16bfc22
+          ref: ${{ env.AURORAVIEW_CORE_REVISION }}
           path: .core-source
           persist-credentials: false
       - uses: actions/setup-python@v6
