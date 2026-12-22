@@ -5,7 +5,7 @@ AuroraView integrates with SideFX Houdini through QtWebView.
 ## Installation
 
 Follow the [wheelhouse setup](../README.md#install-from-a-wheelhouse) for
-`auroraview-houdini==0.0.0.dev1` and `auroraview==0.5.11`.
+`auroraview-houdini==0.0.0.dev2` and `auroraview>=0.5.24,<0.6.0`.
 
 ## Quick Start
 

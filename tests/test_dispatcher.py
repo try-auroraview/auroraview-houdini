@@ -226,25 +226,6 @@ class DispatcherTests(unittest.TestCase):
             self.backend.run_deferred(lambda: None)
         self.assertIs(raised.exception, error)
 
-    def test_existing_core_registration_can_replace_legacy_without_duplicates(self):
-        from auroraview.utils.thread_dispatcher import registry
-        from auroraview.utils.thread_dispatcher.backends.houdini import (
-            HoudiniDispatcherBackend as BundledHoudini,
-        )
-
-        registry.clear_dispatcher_backends()
-        self.addCleanup(registry.clear_dispatcher_backends)
-        registry.list_dispatcher_backends()  # Initialize builtins before replacing.
-        legacy_spec = "auroraview.utils.thread_dispatcher.backends.houdini:HoudiniDispatcherBackend"
-        registry.register_dispatcher_backend(legacy_spec, priority=200, name="Houdini")
-        registry.unregister_dispatcher_backend(BundledHoudini)
-        registry.unregister_dispatcher_backend(legacy_spec)
-        registry.register_dispatcher_backend(HoudiniDispatcherBackend, priority=200, name="Houdini")
-        registry.register_dispatcher_backend(HoudiniDispatcherBackend, priority=200, name="Houdini")
-        names = [name for _, name, _ in registry.list_dispatcher_backends()]
-        self.assertEqual(names.count("Houdini"), 1)
-        self.assertIs(type(registry.get_dispatcher_backend()), HoudiniDispatcherBackend)
-
 
 class ImportOrderTests(unittest.TestCase):
     def run_fresh(self, script):

@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from auroraview import adapter
+
 from .dispatcher import HoudiniDispatcherBackend
 from .frontend import create_frontend, get_houdini_main_window
 from .host import HoudiniHostAdapter
@@ -17,14 +19,5 @@ __all__ = [
 
 
 def register() -> None:
-    """Activate the Houdini host and dispatcher together on the host thread."""
-    from auroraview import adapter
-
-    activate = getattr(adapter, "register_host_package", None)
-    if activate is not None:
-        activate(HoudiniHostAdapter, HoudiniDispatcherBackend)
-        return
-
-    from ._compat import register_legacy
-
-    register_legacy()
+    """Activate Houdini on the owner thread before creating views."""
+    adapter.register_host_package(HoudiniHostAdapter, HoudiniDispatcherBackend)

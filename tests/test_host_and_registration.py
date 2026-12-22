@@ -8,8 +8,15 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from auroraview import adapter
-from auroraview.adapter import EmbedMode, Feature, ThreadModel, UiFramework, get_host_registry
+from auroraview.adapter import (
+    EmbedMode,
+    Feature,
+    RegistrationConflict,
+    ThreadModel,
+    UiFramework,
+    get_host_package,
+    get_host_registry,
+)
 from auroraview.adapter.hosts import HoudiniHostAdapter as BundledHost
 from auroraview.utils.thread_dispatcher import registry
 from auroraview.utils.thread_dispatcher.backends.houdini import (
@@ -70,20 +77,27 @@ class RegistrationTests(unittest.TestCase):
         self.addCleanup(get_host_registry().clear)
 
     def assert_owned_slot(self):
-        houdini = [entry for entry in registry.list_dispatcher_backends() if entry[1] == "Houdini"]
-        self.assertEqual(len(houdini), 1)
-        self.assertEqual(houdini[0][0], registry.DispatcherPriority.HOUDINI)
+        pair = get_host_package("houdini")
+        self.assertIs(pair.host.spec, HoudiniHostAdapter)
+        self.assertIs(pair.dispatcher.spec, HoudiniDispatcherBackend)
+        self.assertEqual(pair.host.priority, registry.DispatcherPriority.HOUDINI)
+        self.assertEqual(pair.dispatcher.priority, pair.host.priority)
+        self.assertEqual(pair.dispatcher.name, "Houdini")
         self.assertIs(type(registry.get_dispatcher_backend()), HoudiniDispatcherBackend)
-        hosts = get_host_registry()
-        self.assertEqual(hosts.names().count("houdini"), 1)
-        from auroraview.adapter import AdapterPriority
+        self.assertIs(type(get_host_registry().detect("houdini").value), HoudiniHostAdapter)
 
-        host_slot = [entry for entry in hosts.list() if entry[1] == "houdini"]
-        self.assertEqual(host_slot[0][0], AdapterPriority.HOUDINI)
-        self.assertIs(type(hosts.detect(env_override="houdini").value), HoudiniHostAdapter)
+    def test_registration_uses_public_metadata_without_sdk_discovery(self):
+        with patch.object(registry, "list_dispatcher_backends", side_effect=AssertionError):
+            with patch.object(HoudiniDispatcherBackend, "is_available") as probe:
+                register()
+                before = get_host_package("houdini")
+                register()
+                self.assertEqual(get_host_package("houdini"), before)
+                probe.assert_not_called()
+        self.assert_owned_slot()
 
     def test_package_registration_uses_paired_api_without_discovery(self):
-        with patch("auroraview.adapter.register_host_package", create=True) as activate:
+        with patch("auroraview.adapter.register_host_package") as activate:
             with patch.object(registry, "list_dispatcher_backends") as probe:
                 register()
         activate.assert_called_once_with(HoudiniHostAdapter, HoudiniDispatcherBackend)
@@ -110,7 +124,7 @@ class RegistrationTests(unittest.TestCase):
         registry.register_dispatcher_backend(OtherBackend, priority=500, name="Houdini")
         before = registry.get_dispatcher_backend()
         self.assertIs(type(before), OtherBackend)
-        with self.assertRaisesRegex(RuntimeError, "(?i)houdini"):
+        with self.assertRaises(RegistrationConflict):
             register()
         self.assertIs(registry.get_dispatcher_backend(), before)
         self.assertIs(type(get_host_registry().detect("houdini").value), BundledHost)
@@ -122,7 +136,7 @@ class RegistrationTests(unittest.TestCase):
         hosts = get_host_registry()
         hosts.register(CustomHost, priority=300, name="houdini")
         before = registry.get_dispatcher_backend()
-        with self.assertRaisesRegex(RuntimeError, "(?i)houdini"):
+        with self.assertRaises(RegistrationConflict):
             register()
         self.assertIs(type(hosts.detect("houdini").value), CustomHost)
         self.assertIs(registry.get_dispatcher_backend(), before)
@@ -131,21 +145,20 @@ class RegistrationTests(unittest.TestCase):
         registry.register_dispatcher_backend(
             HoudiniDispatcherBackend, priority=500, name="Pipeline"
         )
-        with self.assertRaisesRegex(RuntimeError, "(?i)houdini|pipeline"):
+        with self.assertRaisesRegex(RegistrationConflict, "(?i)pipeline"):
             register()
         self.assertIn((500, "Pipeline", True), registry.list_dispatcher_backends())
 
     def test_host_alias_is_not_renamed(self):
         hosts = get_host_registry()
         hosts.register(HoudiniHostAdapter, priority=500, name="pipeline")
-        with self.assertRaisesRegex(RuntimeError, "(?i)houdini|pipeline"):
+        with self.assertRaisesRegex(RegistrationConflict, "(?i)pipeline"):
             register()
         self.assertIn("pipeline", hosts.names())
 
     def test_paired_registration_failure_is_not_retried(self):
         with patch(
             "auroraview.adapter.register_host_package",
-            create=True,
             side_effect=RuntimeError("busy"),
         ) as activate:
             with self.assertRaisesRegex(RuntimeError, "busy"):
@@ -192,14 +205,10 @@ class RegistrationTests(unittest.TestCase):
             priority=200,
             name="Houdini",
         )
-        if hasattr(adapter, "register_host_package"):
-            before = registry.dispatcher_entries()
-            with self.assertRaises(RuntimeError):
-                register()
-            self.assertEqual(registry.dispatcher_entries(), before)
-        else:
+        before = registry.dispatcher_entries()
+        with self.assertRaises(RegistrationConflict):
             register()
-            self.assert_owned_slot()
+        self.assertEqual(registry.dispatcher_entries(), before)
 
     def test_other_plugin_and_host_slots_are_preserved(self):
         class OtherBackend(HoudiniDispatcherBackend):
