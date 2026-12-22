@@ -17,29 +17,14 @@ __all__ = [
 
 
 def register() -> None:
-    """Select this implementation in AuroraView's existing registries.
+    """Activate the Houdini host and dispatcher together on the host thread."""
+    from auroraview import adapter
 
-    The bundled implementation remains available through legacy imports.
-    Initialize builtins before replacing their Houdini entries; otherwise the
-    first discovery call would restore the bundled backend over this one.
-    Repeated calls are safe. Other DCC registrations remain intact.
-    """
-    from auroraview.adapter import AdapterPriority, get_host_registry
-    from auroraview.utils.thread_dispatcher import registry
-    from auroraview.utils.thread_dispatcher.backends.houdini import (
-        HoudiniDispatcherBackend as BundledHoudini,
-    )
+    activate = getattr(adapter, "register_host_package", None)
+    if activate is not None:
+        activate(HoudiniHostAdapter, HoudiniDispatcherBackend)
+        return
 
-    registry.list_dispatcher_backends()
-    for spec in (
-        BundledHoudini,
-        "auroraview.utils.thread_dispatcher.backends.houdini:HoudiniDispatcherBackend",
-        "auroraview_houdini.dispatcher:HoudiniDispatcherBackend",
-    ):
-        while registry.unregister_dispatcher_backend(spec):
-            pass
-    registry.register_dispatcher_backend(
-        HoudiniDispatcherBackend, priority=registry.DispatcherPriority.HOUDINI, name="Houdini"
-    )
-    hosts = get_host_registry()
-    hosts.register(HoudiniHostAdapter, priority=AdapterPriority.HOUDINI, name="houdini")
+    from ._compat import register_legacy
+
+    register_legacy()
