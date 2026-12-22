@@ -1,7 +1,7 @@
 # Houdini 集成
 
 按[离线安装说明](../../README.md#install-from-a-wheelhouse)安装
-`auroraview-houdini==0.0.0.dev1` 和 `auroraview==0.5.11`。
+`auroraview-houdini==0.0.0.dev2` 和 `auroraview>=0.5.24,<0.6.0`。
 使用与 Houdini 的 Python ABI 匹配的 Core wheel，沿用宿主自带的 Qt 和 PySide。
 
 ## 快速开始

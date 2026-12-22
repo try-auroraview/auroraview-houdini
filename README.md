@@ -41,8 +41,9 @@ Houdini supplies the SDK. Importing the adapter never loads `hou` or
 The frontend factory calls `register()` automatically. For explicit dispatcher
 activation, import `register` from `auroraview_houdini` and call it on the
 Houdini UI thread. Registration leaves other host SDKs unprobed. If another
-plugin owns either Houdini slot, registration raises `RuntimeError` before
-replacing either entry. Resolve the conflict in the host startup code.
+plugin owns either Houdini slot, registration raises `RegistrationConflict`
+(a `RuntimeError` subclass from Core) before replacing either entry. Resolve
+the conflict in the host startup code.
 
 Core owns registration, conflict checks and dispatcher selection.
 Call `auroraview.adapter.get_host_package("houdini")` to read the active
